@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>letterBookxd</title>
+</head>
+
+<body>
+    <h1>Book Collection</h1>
+    <input type="text" id="title" placeholder="Title">
+    <input type="text" id="author" placeholder="Author">
+    <button id="add-book-btn">Add Book</button>
+
+    <ul id="book-list"></ul>
+
+    <script>
+        const bookList = document.getElementById('book-list');
+
+        async function refreshList() {
+            try {
+                const res = await fetch('/books');
+                const data = await res.json();
+
+                // Always clear the list area first to prevent stale data or masking issues
+                bookList.innerHTML = '';
+
+                if (data.books && data.books.length > 0) {
+                    data.books.forEach((book, index) => {
+                        const li = document.createElement('li');
+                        li.innerHTML = `
+                            <span>${book.title} by ${book.author}</span>
+                            <button class="delete-btn" onclick="removeBook(${index})">Remove</button>
+                        `;
+                        bookList.appendChild(li);
+                    });
+                } else {
+                    // Provide a clean operational fallback when catalog database collections are empty
+                    bookList.innerHTML = '<li><span class="empty-msg">No books available</span></li>';
+                }
+            } catch (e) { console.error("Fetch failed", e); }
+        }
+
+        document.getElementById('add-book-btn').onclick = async () => {
+            const titleElement = document.getElementById('title');
+            const authorElement = document.getElementById('author');
+            const title = titleElement.value;
+            const author = authorElement.value;
+
+            if (title && author) {
+                await fetch('/books', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title, author })
+                });
+                titleElement.value = '';
+                authorElement.value = '';
+                await refreshList();
+            }
+        };
+
+        window.removeBook = async (index) => {
+            await fetch(`/books/${index}`, { method: 'DELETE' });
+            await refreshList();
+        };
+
+        // Run refresh immediately on load to hydrate from database state
+        refreshList();
+    </script>
+</body>
+
+</html>

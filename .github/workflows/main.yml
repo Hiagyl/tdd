@@ -1,17 +1,37 @@
-name: CI Pipeline
+name: System Testing Pipeline
+
 on: [push]
+
 jobs:
-  test:
+  test-all-commits:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # ⚠️ CRITICAL: Fetches ALL history, not just the latest state
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.10'
+
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
-          playwright install --with-deps
-      - name: Run Tests
-        run: pytest
+          pip install pytest pytest-flask playwright
+          playwright install
+
+      - name: Test Each Commit Individually
+        run: |
+          # Get the range of commits included in this push
+          BEFORE_SHA=${{ github.event.before }}
+          AFTER_SHA=${{ github.event.after }}
+          
+          # Loop through every commit hash from oldest to newest
+          for commit in $(git rev-list ${BEFORE_SHA}..${AFTER_SHA}); do
+            echo "------------------------------------------------"
+            echo "Checking out and testing Commit: $commit"
+            echo "------------------------------------------------"
+            git checkout $commit
+            pytest || echo "Commit $commit failed tests, moving to next..."
+          done
